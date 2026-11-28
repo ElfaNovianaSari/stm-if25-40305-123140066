@@ -58,6 +58,7 @@ class MethodA:
         self.rois: list[ShoulderRoi] = []
         self.recent_faces = []
         self.position_px = 0.0        # posisi bahu kumulatif (hasil integrasi dy)
+        self.lost_frames = 0          # berapa frame berturut-turut tracking gagal
 
     def process(self, frame_bgr, time_ms: float) -> TrackingResult:
         gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
@@ -76,8 +77,14 @@ class MethodA:
             points=[roi.points_in_frame() for roi in self.rois],
         )
         if not valid:
+            # Tracking gagal terus (misalnya orang bergerak besar) -> cari bahu lagi otomatis.
+            self.lost_frames += 1
+            if self.lost_frames >= config.LOST_FRAMES_RECALIBRATE:
+                self.recalibrate()
+                return TrackingResult(status="calibrating")
             result.status = "lost"
             return result
+        self.lost_frames = 0
 
         # Gabung kiri + kanan, lalu integrasi: optical flow mengukur KECEPATAN
         # (pergeseran antar frame), padahal yang kita butuhkan POSISI naik-turun.
@@ -132,8 +139,11 @@ class MethodA:
           blur  : meredam noise sensor yang membuat titik tracking bergetar
         """
         crop = gray[roi.y0:roi.y1, roi.x0:roi.x1]
-        crop = self.clahe.apply(crop)
-        return cv2.GaussianBlur(crop, (config.BLUR_KERNEL, config.BLUR_KERNEL), 0)
+        if config.USE_CLAHE:
+            crop = self.clahe.apply(crop)
+        if config.USE_BLUR:
+            crop = cv2.GaussianBlur(crop, (config.BLUR_KERNEL, config.BLUR_KERNEL), 0)
+        return np.ascontiguousarray(crop)
 
 
 class ShoulderRoi:

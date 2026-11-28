@@ -9,14 +9,18 @@ Tombol:
     C      kalibrasi ulang ROI (Metode A)
     I / K  geser ROI Metode A ke atas / bawah
     J / L  geser ROI Metode A ke dalam / luar
+    1 - 4  pemandu napas di layar: 6 / 12 / 20 / 30 napas per menit (0 = mati)
+    Spasi  hitung manual: tekan setiap kali MENARIK napas
+    P      simpan screenshot tampilan (folder img/) untuk README
     R      reset sinyal
-    S      simpan rekaman ke CSV (folder data/)
+    S      simpan rekaman angka ke CSV (folder data/)
     F      fullscreen on/off
     Q/Esc  keluar
 """
 import csv
 import sys
 import time
+from collections import deque
 from datetime import datetime
 
 import cv2
@@ -40,16 +44,17 @@ GRAY = (160, 160, 160)
 DARK_GRAY = (60, 60, 60)
 BLUE = (235, 99, 37)
 RED = (68, 68, 239)
+YELLOW = (0, 215, 255)
 WINDOW_TINT = (40, 40, 40)
 
 TRACKING_TEXT = {
     "ok": "Bahu terlacak",
     "no-pose": "Tubuh tidak terdeteksi",
     "shoulder-hidden": "Bahu tidak terlihat",
-    "no-face": "Kalibrasi: wajah tidak terdeteksi",
-    "calibrating": "Kalibrasi: diam, hadap kamera",
+    "no-face": "Hadap ke kamera agar bahu bisa ditemukan",
+    "calibrating": "Mencari posisi bahu... diam sebentar",
     "roi-outside": "Bahu di luar frame, mundur sedikit",
-    "lost": "Titik tracking hilang, tekan C",
+    "lost": "Tracking hilang, mencari ulang otomatis...",
 }
 
 RATE_TEXT = {
@@ -74,8 +79,8 @@ def main() -> int:
     print("Memuat model...")
     trackers = {"A": MethodA(), "B": MethodB(config.POSE_MODEL_PATH, config.MIN_VISIBILITY)}
     print(f"Siap. Metode A memakai tracker '{config.TRACKER}', agregasi '{config.AGGREGATION}'.")
-    print("Tombol: [A]/[B] metode  [C] kalibrasi  [I/K/J/L] geser ROI  [R] reset  "
-          "[S] CSV  [F] fullscreen  [Q] keluar")
+    print("Tombol: [A]/[B] metode  [C] kalibrasi  [I/K/J/L] geser ROI  [1-4] pemandu napas  "
+          "[Spasi] hitung manual  [P] screenshot  [R] reset  [S] CSV  [F] fullscreen  [Q] keluar")
 
     # Jendela bisa di-resize (rasio gambar tetap).
     cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
@@ -83,9 +88,15 @@ def main() -> int:
 
     method = "B"
     buffer = SampleBuffer(config.BUFFER_SECONDS)
-    rate = RateDisplay()
-    analysis = None         # hasil analisis terakhir (diperbarui tiap 1 detik)
-    recording = []          # satu baris per frame, disimpan ke CSV saat tombol S
+    rate = RateDisplay()        # laju napas DENGAN preprocessing (angka utama)
+    rate_raw = RateDisplay()    # laju napas TANPA preprocessing (pembanding sebelum vs sesudah)
+    analysis = None             # hasil analisis terakhir (diperbarui tiap 1 detik)
+    recording = []              # satu baris per frame, disimpan ke CSV saat tombol S
+    manual = ManualCounter()
+    pacer = BreathPacer()
+    tapped = False              # Spasi ditekan sejak frame terakhir
+    view = None                 # tampilan terakhir (untuk screenshot)
+    last_status = None          # status tracking frame sebelumnya
     fps = FpsCounter()
     start_ms = None
     last_frame_ms = None
@@ -95,6 +106,8 @@ def main() -> int:
         nonlocal analysis
         buffer.clear()
         rate.reset()
+        rate_raw.reset()
+        manual.clear()
         analysis = None
 
     try:
@@ -117,6 +130,11 @@ def main() -> int:
             result = trackers[method].process(frame, now_ms)
             fps.tick(process_ms=(time.perf_counter() - t0) * 1000)
 
+            # Metode A mengkalibrasi ulang otomatis -> posisi mulai dari nol, sinyal lama dibuang.
+            if result.status == "calibrating" and last_status == "lost":
+                reset_signal()
+            last_status = result.status
+
             # 4. Ubah posisi bahu menjadi sinyal mentah.
             #    Sumbu y gambar mengarah ke BAWAH, jadi dibalik (dikali -1)
             #    supaya saat tarik napas (bahu naik) grafiknya juga naik.
@@ -125,21 +143,31 @@ def main() -> int:
                 buffer.add(now_ms, signal)
 
             # 5. Tiap 1 detik: olah sinyal dan hitung laju napas.
+            #    Data yang SAMA dihitung dua kali supaya manfaat preprocessing terlihat adil:
+            #    - dengan preprocessing : pipeline lengkap (angka utama)
+            #    - tanpa preprocessing  : puncak/FFT langsung dari sinyal mentah, tanpa
+            #                             detrend, band-pass, motion gate, maupun quality gate
             enough_data = buffer.duration_seconds() >= config.MIN_DATA_SECONDS
             if enough_data and now_ms - last_analysis_ms >= config.ANALYSIS_EVERY_SECONDS * 1000:
                 times_ms, values = buffer.last_seconds(config.CHART_SECONDS)
                 analysis = analyze(times_ms, values)
                 rate.update(analysis)
+                raw = analyze(times_ms, values, steps=frozenset())
+                rate_raw.add(raw.bpm_peaks if raw.bpm_peaks is not None else raw.bpm_fft)
                 last_analysis_ms = now_ms
 
-            recording.append(make_row(now_ms - start_ms, method, result, signal, analysis, rate))
+            manual_bpm = manual.bpm(now_ms)
+            recording.append(make_row(now_ms - start_ms, method, result, signal, analysis,
+                                      rate, rate_raw, tapped, manual_bpm, pacer.bpm))
+            tapped = False
 
             # 6. Tampilkan.
             if method == "A":
                 draw_method_a(frame, result)
             else:
                 draw_method_b(frame, result)
-            show(frame, result, method, buffer, analysis, rate, fps)
+            view = show(frame, result, method, buffer, analysis, rate, rate_raw, fps,
+                        manual_bpm, pacer, now_ms)
 
             # 7. Tombol keyboard.
             key = cv2.waitKey(1) & 0xFF
@@ -161,6 +189,14 @@ def main() -> int:
                 move_roi(chr(key))
                 trackers["A"].recalibrate()
                 reset_signal()
+            elif chr(key) in config.PACER_RATES or key == ord("0"):
+                pacer.set(config.PACER_RATES.get(chr(key)), now_ms)
+                print(f"[Pemandu] {pacer.bpm} napas/menit" if pacer.bpm else "[Pemandu] Mati")
+            elif key == ord(" "):
+                manual.tap(now_ms)
+                tapped = True
+            elif key == ord("p"):
+                save_screenshot(view, method)
             elif key == ord("r"):
                 reset_signal()
                 print("[Reset] Sinyal dikosongkan.")
@@ -202,6 +238,7 @@ def open_camera() -> cv2.VideoCapture:
     camera = cv2.VideoCapture(config.CAMERA_INDEX, backend)
     camera.set(cv2.CAP_PROP_FRAME_WIDTH, config.CAMERA_WIDTH)
     camera.set(cv2.CAP_PROP_FRAME_HEIGHT, config.CAMERA_HEIGHT)
+    camera.set(cv2.CAP_PROP_FPS, config.CAMERA_FPS)
     return camera
 
 
@@ -228,21 +265,80 @@ class FpsCounter:
             self._since = time.perf_counter()
 
 
+class ManualCounter:
+    """
+    Hitungan manual sebagai acuan (ground truth): tekan Spasi setiap kali menarik napas.
+    Laju manual = jumlah interval antar ketukan / lama waktunya, dari 30 detik terakhir.
+    """
+
+    def __init__(self):
+        self.taps_ms = deque()
+
+    def tap(self, time_ms: float) -> None:
+        self.taps_ms.append(time_ms)
+
+    def bpm(self, now_ms: float) -> float | None:
+        oldest_allowed = now_ms - config.MANUAL_WINDOW_SECONDS * 1000
+        while self.taps_ms and self.taps_ms[0] < oldest_allowed:
+            self.taps_ms.popleft()
+        if len(self.taps_ms) < 3:
+            return None
+        minutes = (self.taps_ms[-1] - self.taps_ms[0]) / 60000
+        return (len(self.taps_ms) - 1) / minutes
+
+    def clear(self) -> None:
+        self.taps_ms.clear()
+
+
+class BreathPacer:
+    """
+    Pemandu napas di layar: lingkaran membesar saat TARIK, mengecil saat BUANG.
+    Menggantikan metronom, dan target lajunya ikut tercatat di CSV.
+    """
+
+    def __init__(self):
+        self.bpm: int | None = None
+        self.start_ms = 0.0
+
+    def set(self, bpm: int | None, now_ms: float) -> None:
+        self.bpm = bpm
+        self.start_ms = now_ms
+
+    def state(self, now_ms: float) -> tuple[bool, float]:
+        """(sedang tarik napas?, ukuran lingkaran 0–1)."""
+        cycle_ms = 60000 / self.bpm
+        progress = ((now_ms - self.start_ms) % cycle_ms) / cycle_ms     # 0–1 dalam satu napas
+        inhale = config.PACER_INHALE_FRACTION
+
+        if progress < inhale:
+            phase = progress / inhale                       # 0 -> 1 selama tarik napas
+            size = (1 - np.cos(np.pi * phase)) / 2
+            return True, size
+        phase = (progress - inhale) / (1 - inhale)          # 0 -> 1 selama buang napas
+        size = (1 + np.cos(np.pi * phase)) / 2
+        return False, size
+
+
 # =============================================================================
-# Rekaman CSV (hanya angka, tanpa gambar) -> dianalisis di Colab
+# Rekaman: CSV (hanya angka) dan screenshot untuk README
 # =============================================================================
 
-def make_row(t_ms: float, method: str, result, signal, analysis, rate: RateDisplay) -> dict:
+def make_row(t_ms, method, result, signal, analysis, rate, rate_raw,
+             tapped, manual_bpm, target_bpm) -> dict:
     row = {
         "t_ms": round(t_ms, 1),
         "method": method,
         "tracking": result.status,
         "shoulder_y": result.shoulder_y,
         "signal": signal,
-        "bpm_display": rate.bpm,
+        "bpm_display": rate.bpm,              # dengan preprocessing
+        "bpm_no_preprocessing": rate_raw.bpm, # tanpa preprocessing (pembanding)
         "bpm_peaks": analysis.bpm_peaks if analysis else None,
         "bpm_fft": analysis.bpm_fft if analysis else None,
         "rate_status": analysis.status if analysis else None,
+        "tap": int(tapped),              # 1 = Spasi ditekan (tarik napas, hitungan manual)
+        "bpm_manual": manual_bpm,
+        "target_bpm": target_bpm,        # tempo pemandu napas (kosong = pemandu mati)
     }
     row.update(result.csv_fields())      # kolom tambahan khusus tiap metode
     return row
@@ -265,12 +361,26 @@ def save_csv(rows: list[dict]) -> None:
     print(f"[CSV] {len(rows)} baris disimpan ke {path}")
 
 
+def save_screenshot(view, method: str) -> None:
+    """Simpan tampilan (video + grafik mentah & terfilter) ke img/ sebagai bukti sebelum vs sesudah."""
+    if view is None:
+        return
+    config.SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
+    path = config.SCREENSHOT_DIR / f"screenshot_metode{method}_{datetime.now():%Y%m%d_%H%M%S}.png"
+    cv2.imwrite(str(path), view)
+    print(f"[Screenshot] Disimpan ke {path}")
+
+
 # =============================================================================
 # Tampilan
 # =============================================================================
 
-def show(frame, result, method, buffer, analysis, rate, fps) -> None:
-    """Susun tampilan: video + info di atas, grafik mentah dan terfilter di bawah."""
+def show(frame, result, method, buffer, analysis, rate, rate_raw, fps,
+         manual_bpm, pacer, now_ms):
+    """
+    Susun tampilan: video + info di atas, grafik mentah dan terfilter di bawah.
+    Mengembalikan gambar yang ditampilkan (dipakai untuk screenshot).
+    """
     # Dicerminkan supaya terasa seperti melihat cermin. Teks ditulis SETELAH
     # dicerminkan agar tidak terbalik.
     view = cv2.flip(frame, 1)
@@ -281,7 +391,9 @@ def show(frame, result, method, buffer, analysis, rate, fps) -> None:
         status_line(buffer, analysis),
         f"FPS {fps.fps:4.1f}  |  proses {fps.process_ms:4.1f} ms/frame",
     ])
-    draw_bpm(view, rate, analysis)
+    draw_bpm(view, rate, rate_raw, analysis, manual_bpm)
+    if pacer.bpm:
+        draw_pacer(view, pacer, now_ms)
 
     width = view.shape[1]
     times_ms, values = buffer.last_seconds(config.CHART_SECONDS)
@@ -302,7 +414,9 @@ def show(frame, result, method, buffer, analysis, rate, fps) -> None:
         filtered_chart = make_chart(width, np.empty(0), np.empty(0),
                                     title="2) Sinyal terfilter (muncul setelah data cukup)", color=BLUE)
 
-    cv2.imshow(WINDOW_NAME, np.vstack([view, raw_chart, filtered_chart]))
+    combined = np.vstack([view, raw_chart, filtered_chart])
+    cv2.imshow(WINDOW_NAME, combined)
+    return combined
 
 
 def status_line(buffer: SampleBuffer, analysis) -> str:
@@ -314,8 +428,11 @@ def status_line(buffer: SampleBuffer, analysis) -> str:
     return RATE_TEXT[analysis.status]
 
 
-def draw_bpm(image, rate: RateDisplay, analysis) -> None:
-    """Angka laju napas besar di pojok kanan atas."""
+def draw_bpm(image, rate: RateDisplay, rate_raw: RateDisplay, analysis, manual_bpm) -> None:
+    """
+    Pojok kanan atas: angka laju napas besar (dengan preprocessing), lalu pembanding
+    tanpa preprocessing (abu-abu) dan hitungan manual (kuning) jika ada.
+    """
     width = image.shape[1]
     number = "--" if rate.bpm is None else f"{rate.bpm:.0f}"
     held = analysis is not None and analysis.bpm is None
@@ -332,6 +449,34 @@ def draw_bpm(image, rate: RateDisplay, analysis) -> None:
         source = f"sumber: {analysis.source}"
         cv2.putText(image, source, (width - 135, 115), FONT, 0.45, BLACK, 3, cv2.LINE_AA)
         cv2.putText(image, source, (width - 135, 115), FONT, 0.45, GRAY, 1, cv2.LINE_AA)
+
+    raw_text = "tanpa prepro: " + ("--" if rate_raw.bpm is None else f"{rate_raw.bpm:.1f}")
+    cv2.putText(image, raw_text, (width - 170, 140), FONT, 0.5, BLACK, 3, cv2.LINE_AA)
+    cv2.putText(image, raw_text, (width - 170, 140), FONT, 0.5, GRAY, 1, cv2.LINE_AA)
+
+    if manual_bpm is not None:
+        text = f"manual: {manual_bpm:.1f}"
+        cv2.putText(image, text, (width - 170, 163), FONT, 0.55, BLACK, 3, cv2.LINE_AA)
+        cv2.putText(image, text, (width - 170, 163), FONT, 0.55, YELLOW, 1, cv2.LINE_AA)
+
+
+def draw_pacer(image, pacer: BreathPacer, now_ms: float) -> None:
+    """Lingkaran pemandu napas di pojok kanan bawah."""
+    height, width = image.shape[:2]
+    center = (width - 75, height - 85)
+    inhaling, size = pacer.state(now_ms)
+    radius = int(18 + 42 * size)                        # 18–60 piksel
+
+    cv2.circle(image, center, 60, GRAY, 1, cv2.LINE_AA)  # batas ukuran maksimum
+    cv2.circle(image, center, radius, GREEN if inhaling else BLUE, -1, cv2.LINE_AA)
+
+    label = "TARIK" if inhaling else "BUANG"
+    (text_w, _), _ = cv2.getTextSize(label, FONT, 0.6, 2)
+    cv2.putText(image, label, (center[0] - text_w // 2, center[1] + 6), FONT, 0.6, WHITE, 2, cv2.LINE_AA)
+
+    caption = f"pemandu {pacer.bpm}/menit"
+    cv2.putText(image, caption, (width - 150, height - 12), FONT, 0.45, BLACK, 3, cv2.LINE_AA)
+    cv2.putText(image, caption, (width - 150, height - 12), FONT, 0.45, WHITE, 1, cv2.LINE_AA)
 
 
 def draw_method_a(frame, result) -> None:

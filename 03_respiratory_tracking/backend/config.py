@@ -14,6 +14,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 CAMERA_INDEX = 0       # ganti ke 1, 2, ... kalau punya lebih dari satu kamera
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
+CAMERA_FPS = 30        # permintaan ke kamera; di cahaya redup webcam bisa turun sendiri ke ±7.5
 
 
 # ---------------------------------------------------------------------------
@@ -33,7 +34,9 @@ ROI_WIDTH = 1.2                  # lebar ROI  = 1.2 x lebar wajah
 ROI_HEIGHT = 0.6                 # tinggi ROI = 0.6 x tinggi wajah
 ROI_MARGIN_PX = 16               # margin crop agar CLAHE/blur tidak terganggu tepi
 
-# Preprocessing citra (hanya di area ROI).
+# Preprocessing citra (hanya di area ROI). USE_* bisa dimatikan untuk eksperimen.
+USE_CLAHE = True
+USE_BLUR = True
 CLAHE_CLIP_LIMIT = 2.0
 CLAHE_TILE_GRID = 8
 BLUR_KERNEL = 5
@@ -52,6 +55,7 @@ LK_PYRAMID_LEVELS = 3
 LK_MIN_POINTS = 5                # kurang dari ini -> ROI dianggap tidak bisa dilacak
 LK_REDETECT_FRACTION = 0.5       # cari titik baru kalau sisa titik < 50% ...
 LK_REDETECT_SECONDS = 10         # ... atau setiap 10 detik
+LOST_FRAMES_RECALIBRATE = 10     # tracking hilang 10 frame berturut-turut -> kalibrasi ulang otomatis
 
 # Farneback
 FARNEBACK_WINDOW = 15
@@ -60,7 +64,10 @@ FARNEBACK_WINDOW = 15
 # ---------------------------------------------------------------------------
 # Metode B (pose)
 # ---------------------------------------------------------------------------
-POSE_MODEL_PATH = PROJECT_DIR / "public" / "models" / "pose_landmarker_lite.task"
+# Model "full" dipilih dari uji rekaman: jitter landmark 0.99 px vs 1.38 px (lite),
+# korelasi dengan napas 0.58 vs 0.24, dan masih real-time (±32 ms/frame).
+# "heavy" sedikit lebih halus tapi ±111 ms/frame (terlalu lambat).
+POSE_MODEL_PATH = PROJECT_DIR / "public" / "models" / "pose_landmarker_full.task"
 
 # Landmark dengan visibility di bawah nilai ini dianggap tidak terlihat.
 MIN_VISIBILITY = 0.5
@@ -112,3 +119,11 @@ SMOOTHING_COUNT = 5              # angka tampil = median 5 estimasi terakhir
 # Output
 # ---------------------------------------------------------------------------
 DATA_DIR = PROJECT_DIR / "data"   # tempat menyimpan rekaman CSV
+SCREENSHOT_DIR = PROJECT_DIR / "img"   # screenshot tombol P (bukti untuk README)
+
+# Hitungan manual (tombol Spasi): laju dihitung dari ketukan 30 detik terakhir.
+MANUAL_WINDOW_SECONDS = 30
+
+# Pemandu napas di layar (tombol 1–4, 0 = mati): target napas per menit.
+PACER_RATES = {"1": 6, "2": 12, "3": 20, "4": 30}
+PACER_INHALE_FRACTION = 0.4      # 40% siklus untuk tarik napas, 60% buang napas

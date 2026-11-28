@@ -100,23 +100,34 @@ _BANDPASS = butter(
 )
 
 
-def analyze(times_ms: np.ndarray, values: np.ndarray) -> Analysis:
-    """Jalankan seluruh pipeline pada sinyal mentah (biasanya 30 detik terakhir)."""
+# Langkah preprocessing yang bisa dimatikan satu per satu (untuk eksperimen ablation).
+ALL_STEPS = frozenset({"motion", "detrend", "bandpass"})
+
+
+def analyze(times_ms: np.ndarray, values: np.ndarray, steps=ALL_STEPS) -> Analysis:
+    """
+    Jalankan seluruh pipeline pada sinyal mentah (biasanya 30 detik terakhir).
+    `steps` dipakai eksperimen untuk mematikan langkah tertentu; aplikasi selalu memakai semuanya.
+    """
     fs = config.RESAMPLE_HZ
 
     # 1. Resample ke grid seragam 10 Hz.
     times, signal = resample(times_ms, values, fs)
 
     # 2. Motion gate.
-    moving = detect_motion(signal, fs)
-    signal = patch_over(signal, moving)
+    moving = np.zeros(signal.size, dtype=bool)
+    if "motion" in steps:
+        moving = detect_motion(signal, fs)
+        signal = patch_over(signal, moving)
 
     # 3. Detrend: mengurangi lonjakan di tepi jendela saat filter maju-mundur,
     #    sekaligus membuang drift (terutama hasil integrasi Metode A).
-    signal = detrend(signal, type="linear")
+    if "detrend" in steps:
+        signal = detrend(signal, type="linear")
 
     # 4. Band-pass zero-phase (maju lalu mundur -> tidak menggeser puncak).
-    signal = sosfiltfilt(_BANDPASS, signal)
+    if "bandpass" in steps:
+        signal = sosfiltfilt(_BANDPASS, signal)
 
     # 5. Jendela analisis: 20 detik terakhir tanpa 1 detik paling ujung.
     window_end = -config.EDGE_SECONDS
@@ -287,8 +298,11 @@ class RateDisplay:
         self.bpm: float | None = None
 
     def update(self, analysis: Analysis) -> None:
-        if analysis.bpm is not None:
-            self.recent.append(analysis.bpm)
+        self.add(analysis.bpm)
+
+    def add(self, bpm: float | None) -> None:
+        if bpm is not None:
+            self.recent.append(bpm)
             self.bpm = float(np.median(self.recent))
 
     def reset(self) -> None:
