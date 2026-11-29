@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# disalin otomatis dari node_modules saat dev/build
+public/mediapipe/
+# rekaman video wajah untuk eksperimen: besar dan privat, jangan di-commit
+data/videos/

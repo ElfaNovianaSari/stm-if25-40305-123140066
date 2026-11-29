@@ -1,0 +1,59 @@
+# Build web Tugas 3 (React + Vite) lalu terbitkan ke GitHub Pages.
+# Hasil: https://<username>.github.io/stm-if25-40305-123140066/03_respiratory_tracking/
+name: Deploy web Tugas 3 ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "03_respiratory_tracking/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 03_respiratory_tracking
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 03_respiratory_tracking/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Susun folder situs
+        run: |
+          mkdir -p ../_site/03_respiratory_tracking
+          cp -r dist/. ../_site/03_respiratory_tracking/
+          # Halaman akar repo diarahkan ke aplikasi.
+          echo '<meta http-equiv="refresh" content="0; url=./03_respiratory_tracking/">' > ../_site/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}03_respiratory_tracking/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

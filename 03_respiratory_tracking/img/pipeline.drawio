@@ -1,0 +1,147 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="pipeline" name="Pipeline">
+    <mxGraphModel dx="1000" dy="1020" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1000" pageHeight="1020" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ============ INPUT ============ -->
+        <mxCell id="input" value="&lt;b&gt;Frame webcam + timestamp&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="360" y="20" width="280" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ============ METODE A ============ -->
+        <mxCell id="laneA" value="Metode A · klasik" style="swimlane;whiteSpace=wrap;html=1;startSize=30;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="60" y="90" width="420" height="338" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;Kalibrasi&lt;/b&gt; (sekali / tombol C)&lt;br&gt;grayscale → Haar wajah → 2 ROI di garis bahu" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneA">
+          <mxGeometry x="30" y="40" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;Preprocessing citra&lt;/b&gt; (tiap frame)&lt;br&gt;crop ROI → CLAHE → Gaussian blur 5×5" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneA">
+          <mxGeometry x="30" y="114" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;Optical flow&lt;/b&gt;&lt;br&gt;Lucas-Kanade / Farnebäck → gerak vertikal (dy)" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneA">
+          <mxGeometry x="30" y="188" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="&lt;b&gt;Agregasi + integrasi&lt;/b&gt;&lt;br&gt;trimmed mean per ROI → rata-rata kiri + kanan → Σ dy" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneA">
+          <mxGeometry x="30" y="262" width="360" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- ============ METODE B ============ -->
+        <mxCell id="laneB" value="Metode B · pose" style="swimlane;whiteSpace=wrap;html=1;startSize=30;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="520" y="90" width="420" height="338" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" value="&lt;b&gt;MediaPipe Pose Landmarker&lt;/b&gt;&lt;br&gt;model lite, mode VIDEO, tiap frame" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneB">
+          <mxGeometry x="30" y="40" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="&lt;b&gt;Landmark 11 &amp;amp; 12&lt;/b&gt; + visibility&lt;br&gt;visibility &amp;lt; 0.5 → sisi itu tidak dipakai" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneB">
+          <mxGeometry x="30" y="114" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;Posisi bahu&lt;/b&gt;&lt;br&gt;rata-rata y11 dan y12" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneB">
+          <mxGeometry x="30" y="188" width="360" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="b_note" value="tanpa preprocessing citra" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fontStyle=2;fontSize=12;" vertex="1" parent="laneB">
+          <mxGeometry x="30" y="262" width="360" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- ============ PENGOLAHAN SINYAL ============ -->
+        <mxCell id="laneS" value="Pengolahan sinyal · sama untuk Metode A dan B" style="swimlane;whiteSpace=wrap;html=1;startSize=30;fontStyle=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="240" y="468" width="520" height="460" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;Sinyal mentah&lt;/b&gt;&amp;nbsp;&amp;nbsp;s(t) = −posisi bahu" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="40" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;Resample&lt;/b&gt;&amp;nbsp;&amp;nbsp;10 Hz" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="92" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;Motion gate&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="144" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="&lt;b&gt;Detrend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="196" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="&lt;b&gt;Band-pass&lt;/b&gt;&amp;nbsp;&amp;nbsp;Butterworth 0.1–0.7 Hz" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="248" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" value="&lt;b&gt;z-score&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="300" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s7" value="&lt;b&gt;Jendela 20 detik&lt;/b&gt;&amp;nbsp;&amp;nbsp;interval antar puncak + FFT" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="352" width="400" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="s8" value="&lt;b&gt;Aturan gabungan + quality gate&lt;/b&gt;&amp;nbsp;&amp;nbsp;→ median 5 estimasi" style="rounded=0;whiteSpace=wrap;html=1;fontSize=12;" vertex="1" parent="laneS">
+          <mxGeometry x="60" y="404" width="400" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- ============ OUTPUT ============ -->
+        <mxCell id="output" value="&lt;b&gt;Laju napas (napas/menit) + status&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="360" y="958" width="280" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- ============ PANAH ============ -->
+        <!-- Input -> kedua metode: turun, lalu bercabang ke kiri dan kanan -->
+        <mxCell id="e_in_a" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="input" target="laneA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_in_b" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="input" target="laneB">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Di dalam Metode A -->
+        <mxCell id="e_a1" value="ROI + skala dikunci" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneA" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_a2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneA" source="a2" target="a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_a3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneA" source="a3" target="a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Di dalam Metode B -->
+        <mxCell id="e_b1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneB" source="b1" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_b2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneB" source="b2" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Kedua metode -> pengolahan sinyal: bertemu di tengah -->
+        <mxCell id="e_a_s" value="posisi bahu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="laneA" target="laneS">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_b_s" value="posisi bahu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="laneB" target="laneS">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Di dalam pengolahan sinyal -->
+        <mxCell id="e_s1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s2" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s3" target="s4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s4" target="s5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s5" target="s6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s6" target="s7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_s7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="laneS" source="s7" target="s8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Pengolahan sinyal -> output -->
+        <mxCell id="e_out" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="laneS" target="output">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
