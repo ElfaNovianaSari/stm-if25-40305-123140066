@@ -214,7 +214,7 @@ class ShoulderRoi {
   farneback(crop) {
     const { cv } = this;
     const flow = new cv.Mat();
-    cv.calcOpticalFlowFarneback(this.prev, crop, flow, 0.5, 3, 15, 3, 5, 1.2, 0);
+    cv.calcOpticalFlowFarneback(this.prev, crop, flow, 0.5, 3, P.FARNEBACK_WINDOW, 3, 5, 1.2, 0);
     const d = flow.data32F;
     const dys = [];
     for (let i = 0; i < this.maskData.length; i++) if (this.maskData[i]) dys.push(d[2 * i + 1]);

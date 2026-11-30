@@ -37,6 +37,9 @@ export const LK_REDETECT_FRACTION = 0.5;
 export const LK_REDETECT_SECONDS = 10;
 export const LOST_FRAMES_RECALIBRATE = 10;
 
+// Farneback (hanya dipakai kalau TRACKER = 'farneback')
+export const FARNEBACK_WINDOW = 15;
+
 // --- Metode B (pose) ---
 export const MIN_VISIBILITY = 0.5;
 
