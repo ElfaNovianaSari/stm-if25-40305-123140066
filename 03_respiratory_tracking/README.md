@@ -18,8 +18,6 @@
 
 Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya menjadi sinyal napas, lalu menghitung **laju napas (napas/menit)** secara real-time.
 
-<p align="center"><img src="img/sebelum_sesudah.jpeg" alt="Sinyal napas sebelum dan sesudah preprocessing" width="720"></p>
-
 ## Fitur
 
 - **Dua metode tracking:** Metode A (klasik, tanpa deep learning) dan Metode B (pose, MediaPipe).
