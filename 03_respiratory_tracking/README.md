@@ -1,7 +1,9 @@
 <!--
 CATATAN UNTUK DIRI SENDIRI (tidak tampil di GitHub):
 - Bagian "Rancangan Pipeline" WAJIB ditulis ulang dengan kata-kata sendiri sebelum submit.
-- Semua yang bertanda TODO diisi setelah uji mandiri, eksperimen, deploy, dan video.
+- Bagian "Penggunaan AI" juga ditulis dengan versi sendiri (bahan ada di komentar di bagian itu).
+- Sisa TODO: link video, screenshot. (Tabel uji mandiri, tabel sebelum/sesudah, kesimpulan, MAE sudah diisi.)
+- Export img/pipeline.drawio -> img/pipeline.png (draw.io: File > Export as > PNG).
 - Hapus komentar ini sebelum submit.
 -->
 
@@ -11,14 +13,15 @@ CATATAN UNTUK DIRI SENDIRI (tidak tampil di GitHub):
 
 **Tugas 3 · IF25-40305 Sistem Teknologi Multimedia · NIM 123140066**
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.14-5C3EE8?logo=opencv&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![OpenCV.js](https://img.shields.io/badge/OpenCV.js-4.x-5C3EE8?logo=opencv&logoColor=white)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose-0097A7)
-![SciPy](https://img.shields.io/badge/SciPy-signal-8CAAE6?logo=scipy&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Deploy](https://img.shields.io/badge/deploy-GitHub%20Pages-222?logo=github)
 
-[**Coba Aplikasi**](#) · [**Video Demo**](#) · [**Rancangan Pipeline**](#rancangan-pipeline)
+[**Coba Aplikasi**](https://elfanovianasari.github.io/stm-if25-40305-123140066/03_respiratory_tracking/) · [**Video Demo**](#) · [**Rancangan Pipeline**](#rancangan-pipeline)
 
-<!-- TODO: ganti (#) di atas dengan URL deploy dan link video -->
+<!-- TODO: ganti (#) Video Demo dengan link YouTube unlisted / Google Drive -->
 
 </div>
 
@@ -36,12 +39,14 @@ Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya me
 - **Quality gate**: angka ditahan dan diberi status saat ada gerakan, bahu tidak terlihat, atau sinyal tidak stabil, supaya tidak muncul angka asal.
 - **Grafik real-time** sinyal mentah dan sinyal terfilter, lengkap dengan puncak napas yang terdeteksi.
 - **Pembanding sebelum vs sesudah**: laju napas tanpa preprocessing ikut ditampilkan dari data yang sama.
-- **Rekaman CSV** (angka saja, tanpa video) dan screenshot untuk dokumentasi.
+- **Pemandu napas** (6 / 12 / 20 / 30 napas/menit) untuk menguji napas lambat sampai cepat.
+- **Rekaman CSV** (angka saja, tanpa video) untuk dokumentasi.
+- **Tanpa server dan tanpa instalasi**: cukup buka link di browser laptop atau HP.
 
 | | |
 |---|---|
-| **Metode terbaik** | TODO: diisi setelah eksperimen |
-| **MAE uji mandiri** | TODO |
+| **Metode terbaik** | A · Klasik (MAE 0,0 napas/menit) |
+| **MAE uji mandiri** | A: 0,0 · B: 0,5 napas/menit |
 
 ---
 
@@ -65,7 +70,26 @@ Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya me
 
 ### Versi web
 
-Buka TODO: URL deploy → klik **Mulai Kamera** → izinkan kamera → duduk tegak menghadap kamera → tunggu ±15 detik sampai angka muncul.
+**Link:** https://elfanovianasari.github.io/stm-if25-40305-123140066/03_respiratory_tracking/
+(bisa dibuka di Chrome/Edge laptop maupun HP, tanpa login)
+
+1. Klik **Mulai Kamera**, lalu izinkan akses kamera.
+2. Duduk tegak ±60–100 cm dari kamera; kedua bahu dan wajah terlihat; cahaya dari depan.
+3. Pilih metode di bagian **Metode**: **A · Klasik** atau **B · Pose**. Sinyal di-reset setiap kali metode diganti.
+4. Diam dan bernapas biasa. Angka **Laju napas** muncul setelah ±15 detik.
+5. Opsional: nyalakan **Pemandu napas** (6 / 12 / 20 / 30) lalu ikuti aba-aba TARIK / BUANG untuk menguji napas lambat atau cepat.
+
+| Bagian layar | Isi |
+|---|---|
+| Laju napas | Hasil akhir (napas/menit) beserta status kualitas sinyal |
+| Tanpa preprocessing | Laju napas dari data yang sama tanpa motion gate, detrend, dan band-pass (pembanding) |
+| FPS proses / Waktu proses | Kecepatan pemrosesan di perangkat yang dipakai |
+| Sumber | Asal angka: interval puncak atau FFT |
+| Grafik | Sinyal mentah dan sinyal terfilter beserta puncak napas yang terdeteksi |
+| Reset / CSV | Mengosongkan sinyal / mengunduh rekaman angka |
+| Pengaturan lanjutan Metode A | Cari ulang bahu dan geser ROI secara manual (biasanya tidak perlu; ROI dikalibrasi ulang otomatis) |
+
+Saat pertama dibuka, Metode A perlu mengunduh OpenCV.js (±10 MB) sehingga butuh beberapa detik sebelum siap.
 
 Semua pemrosesan berjalan di browser (OpenCV.js untuk Metode A, MediaPipe Tasks Vision untuk Metode B); tidak ada server. Pipeline web adalah terjemahan langsung dari kode Python di `backend/`, dengan hasil pengolahan sinyal yang identik (diuji pada 60 sinyal uji, selisih ±10⁻¹³).
 
@@ -76,6 +100,8 @@ cd 03_respiratory_tracking
 npm install
 npm run dev        # buka http://localhost:5173
 ```
+
+**Deploy:** setiap push ke `main` yang mengubah folder ini otomatis di-build (`npm run build`) dan diterbitkan ke GitHub Pages oleh workflow [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml).
 
 ### Versi lokal (Python)
 
@@ -114,10 +140,16 @@ python run_local.py
 │   ├── method_b.py      Metode B: MediaPipe Pose, landmark 11 & 12
 │   ├── signal_proc.py   pengolahan sinyal + estimasi laju napas
 │   └── run_local.py     program uji lokal (webcam)
+├── src/                 versi web (React)
+│   ├── params.js        parameter (sama dengan backend/config.py)
+│   ├── methods/         Metode A dan Metode B
+│   ├── workers/         Web Worker untuk Metode A (OpenCV.js tidak membuat UI macet)
+│   ├── signal/          pengolahan sinyal + estimasi laju napas (port dari signal_proc.py)
+│   ├── components/      grafik, pemandu napas, overlay
+│   └── App.jsx          tampilan dashboard
 ├── public/              model pose, Haar cascade, OpenCV.js (disajikan sendiri, tanpa CDN)
-├── src/                 versi web (React): params.js, methods/, signal/, components/
-├── data/                rekaman CSV untuk eksperimen
-└── img/                 grafik dan screenshot untuk README
+├── scripts/             menyalin file WASM MediaPipe saat build
+└── img/                 diagram pipeline dan screenshot untuk README
 ```
 
 ---
@@ -200,7 +232,7 @@ Semua langkah setelah "sinyal mentah" **sama persis** untuk kedua metode, sehing
 
 ## Pilihan Parameter
 
-Semua parameter ada di [`backend/config.py`](backend/config.py).
+Semua parameter ada di [`backend/config.py`](backend/config.py) (Python) dan [`src/params.js`](src/params.js) (web) dengan nilai yang sama.
 
 | Parameter | Nilai | Alasan |
 |---|---|---|
@@ -212,7 +244,7 @@ Semua parameter ada di [`backend/config.py`](backend/config.py).
 | Kualitas FFT minimum | 0.6 | Uji sintetis: napas ≥ 0.82, noise median 0.42 |
 | Motion gate | 3 × SD robust, sinyal dihaluskan 0.5 detik | Tanpa penghalusan, noise tracking terbaca sebagai gerakan |
 | Median tampilan | 5 estimasi | Angka stabil tanpa terlalu lambat |
-| ROI bahu (A) | Turun 1.0 × tinggi wajah, ke samping 1.0 × lebar wajah | TODO: nilai akhir hasil tuning visual |
+| ROI bahu (A) | Pusat: 1.0 × tinggi wajah ke bawah, 1.0 × lebar wajah ke samping; ukuran 1.2 × 0.6 wajah | Diukur relatif terhadap wajah sehingga tetap pas di garis bahu untuk jarak kamera berbeda; kotak pendek supaya berisi tepi bahu, bukan dada atau background |
 | CLAHE (A) | clipLimit 2.0, tile 8×8 | Meratakan kontras agar titik fitur tetap terdeteksi saat cahaya berubah |
 | Tracker (A) | Lucas-Kanade | Ringan (±3 ms/frame); Farneback ±26 ms/frame untuk hasil serupa |
 | Agregasi (A) | Trimmed mean 10% | Background yang diam tidak membuat sinyal hilang (median bisa jadi 0) |
@@ -223,18 +255,19 @@ Semua parameter ada di [`backend/config.py`](backend/config.py).
 
 ## Hasil Uji Mandiri
 
-**Cara uji:** bernapas mengikuti pemandu napas di layar selama ±1 menit sambil menekan Spasi setiap tarik napas (hitungan manual), lalu mencatat angka aplikasi. Jarak kamera ±80 cm, duduk tegak.
+**Cara uji:** aplikasi web dibuka di laptop, jarak kamera ±80 cm, duduk tegak. Untuk setiap tempo, pemandu napas dinyalakan dan diikuti selama ±1 menit. Bersamaan dengan itu tarikan napas dihitung manual dengan stopwatch selama 60 detik (hitungan manual = acuan). Setelah 60 detik, angka **Laju napas** (dengan preprocessing) dan **Tanpa preprocessing** yang tampil dicatat. Hal yang sama diulang untuk Metode A dan Metode B.
 
-TODO: isi tabel.
+**Error** = |angka aplikasi − manual|, **MAE** = rata-rata error.
 
-| Tempo | Manual | Metode A | Error A | Metode B | Error B |
+Yang diuji baru dua tempo (12 dan 20 napas/menit), masing-masing satu kali pengukuran 60 detik per metode. Angka **manual** adalah hitungan tarikan napas dengan stopwatch, **Metode A/B** adalah angka **Laju napas** (sudah dengan preprocessing) yang tampil di layar.
+
+| Tempo (napas/menit) | Manual | Metode A | Error A | Metode B | Error B |
 |---|---|---|---|---|---|
-| 6 | | | | | |
-| 12 | | | | | |
-| 20 | | | | | |
-| 30 | | | | | |
-| Gerak kecil (12) | | | | | |
-| **MAE** | | | | | |
+| 12 | 12 | 12 | 0 | 12 | 0 |
+| 20 | 20 | 20 | 0 | 19 | 1 |
+| **MAE** | | | **0,0** | | **0,5** |
+
+Kedua metode sama-sama mendekati angka manual. Metode B meleset 1 napas/menit pada tempo 20, kemungkinan karena satu puncak napas terlewat atau puncak palsu ikut terhitung, sehingga interval puncak sedikit lebih panjang.
 
 ---
 
@@ -242,27 +275,32 @@ TODO: isi tabel.
 
 ### Sebelum vs sesudah preprocessing
 
-Aplikasi menghitung laju napas dari data yang **sama** dua kali: tanpa preprocessing dan dengan preprocessing (detrend + band-pass + motion gate). Dengan begitu perbedaannya murni karena preprocessing.
+Aplikasi menghitung laju napas dari data yang **sama** dua kali: tanpa preprocessing dan dengan preprocessing (motion gate + detrend + band-pass). Keduanya tampil bersamaan di layar (**Laju napas** dan **Tanpa preprocessing**), sehingga perbedaannya murni karena preprocessing, bukan karena rekaman yang berbeda.
 
-TODO: screenshot (tombol `P`) yang memperlihatkan grafik sinyal mentah vs terfilter.
+Yang terlihat di grafik: sinyal mentah masih mengandung garis dasar yang miring (drift) dan getaran kecil dari tracker, sedangkan sinyal terfilter berbentuk gelombang naik-turun yang rapi dengan satu puncak per tarikan napas.
+
+TODO: screenshot web (Win + Shift + S) yang memperlihatkan grafik sinyal mentah vs terfilter, simpan ke img/.
 
 ![Sebelum vs sesudah preprocessing](img/TODO_screenshot_sebelum_sesudah.png)
 
-TODO: isi tabel.
+Nilai di bawah dibaca dari layar pada rekaman yang sama, jadi kolom "tanpa prepro" dan "dengan prepro" berasal dari data yang identik.
 
-| Tempo | Manual | A tanpa prepro | A dengan prepro | B tanpa prepro | B dengan prepro |
+| Tempo (napas/menit) | Manual | A tanpa prepro | A dengan prepro | B tanpa prepro | B dengan prepro |
 |---|---|---|---|---|---|
-| 6 | | | | | |
-| 12 | | | | | |
-| 20 | | | | | |
-| 30 | | | | | |
-| **MAE** | | | | | |
+| 12 | 12 | 11,9 | 12 | 24 | 12 |
+| 20 | 20 | 21 | 20 | 24 | 20 |
+| **MAE** | | **0,55** | **0,0** | **8,0** | **0,0** |
+
+Pada Metode A, preprocessing hanya memperbaiki sedikit (MAE 0,55 → 0,0), karena posisi bahu dari integrasi optical flow sudah cukup stabil. Pada Metode B, tanpa preprocessing angkanya selalu mentok di 24 napas/menit: drift dan jitter landmark membuat sinyal didominasi gerak lambat dan getaran cepat, sehingga FFT memilih frekuensi yang salah. Setelah motion gate, detrend, dan band-pass, hasilnya kembali tepat.
 
 ---
 
 ## Kesimpulan
 
-TODO: metode dan preprocessing terbaik, beserta alasannya berdasarkan hasil di atas.
+1. **Metode terbaik: Metode A (klasik)** dengan MAE 0,0 napas/menit, sedangkan Metode B 0,5 napas/menit. Selisihnya kecil dan hanya berasal dari satu pengukuran (tempo 20 terbaca 19), jadi secara akurasi keduanya praktis setara pada kondisi uji ini. Metode A sedikit lebih unggul karena integrasi optical flow di ROI bahu menghasilkan sinyal yang lebih halus, sementara Metode B masih menyisakan jitter landmark yang sesekali memunculkan puncak palsu.
+2. **Preprocessing wajib, terutama untuk Metode B.** Dengan motion gate + detrend + band-pass, MAE Metode B turun dari 8,0 menjadi 0,0 napas/menit, dan Metode A dari 0,55 menjadi 0,0. Tanpa preprocessing, Metode B selalu membaca 24 napas/menit pada kedua tempo, artinya angka yang tampil bukan berasal dari napas melainkan dari drift dan noise tracking.
+3. **Metode B lebih tahan terhadap kondisi citra** (cahaya redup, baju polos) karena memakai model pose, tetapi lebih bergantung pada filtering. Metode A lebih ringan dan akurat di kondisi normal, namun bisa gagal saat kontras rendah atau gerakan besar. Uji ini baru mencakup dua tempo dan satu kali pengukuran per kondisi, sehingga angka MAE di atas adalah indikasi awal, bukan hasil statistik yang kuat.
+
 
 ---
 
@@ -274,7 +312,8 @@ TODO: metode dan preprocessing terbaik, beserta alasannya berdasarkan hasil di a
 - Kalibrasi Haar gagal kalau wajah miring atau tertutup.
 - Respons terhadap perubahan laju napas tertunda ±10–15 detik (jendela 20 detik + median 5).
 - Bicara mengganggu gerak bahu.
-- TODO: keterbatasan versi web (FPS, perangkat lemah).
+- Versi web: pemuatan awal Metode A butuh beberapa detik (OpenCV.js ±10 MB); di laptop atau HP yang lemah FPS proses turun, sehingga sinyal lebih kasar dan napas cepat (30/menit) lebih sulit terbaca.
+- Kamera HP depan/belakang dan browser lama (non-Chromium) belum diuji menyeluruh.
 
 ---
 
@@ -283,13 +322,20 @@ TODO: metode dan preprocessing terbaik, beserta alasannya berdasarkan hasil di a
 - **Tidak ada server.** Semua frame kamera diproses langsung di browser pengguna (OpenCV.js dan MediaPipe berjalan lokal). Tidak ada frame atau video yang dikirim ke mana pun.
 - **Tidak ada video yang disimpan.** Frame hanya ada di memori selama diproses, lalu dibuang.
 - Model dan library (OpenCV.js, model pose, Haar cascade) disajikan dari repositori ini sendiri, tanpa CDN pihak ketiga.
-- Satu-satunya yang bisa disimpan adalah **angka** lewat tombol *Download CSV* (waktu, posisi bahu, sinyal, laju napas), dan itu hanya terjadi kalau pengguna menekannya sendiri. File itu tersimpan di komputer pengguna, bukan dikirim ke server.
+- Satu-satunya yang bisa disimpan adalah **angka** lewat tombol **CSV** (waktu, posisi bahu, sinyal, laju napas), dan itu hanya terjadi kalau pengguna menekannya sendiri. File itu tersimpan di komputer pengguna, bukan dikirim ke server.
 
 ---
 
 ## Penggunaan AI
 
-<!-- TODO: isi dengan versi sendiri -->
+<!-- TODO: tulis dengan versi sendiri. Bahan (hapus setelah ditulis ulang):
+- AI (Claude) dipakai untuk: menulis kode UI React, menyambungkan OpenCV.js (Web Worker) dan MediaPipe di browser,
+  memport pengolahan sinyal dari Python (scipy) ke JavaScript beserta uji kesamaannya, workflow GitHub Pages,
+  debugging, mencari dan merangkum paper referensi, merapikan README.
+- Yang dikerjakan/diputuskan sendiri: rancangan pipeline dan alasan tiap langkah, pilihan Metode A dan B,
+  pemilihan dan pengecekan parameter, uji mandiri, analisis hasil, dan kesimpulan.
+- Semua kode hasil bantuan AI sudah dibaca, dijalankan, dan diuji sendiri.
+-->
 
 ---
 
