@@ -2,8 +2,8 @@
 CATATAN UNTUK DIRI SENDIRI (tidak tampil di GitHub):
 - Bagian "Rancangan Pipeline" WAJIB ditulis ulang dengan kata-kata sendiri sebelum submit.
 - Bagian "Penggunaan AI" juga ditulis dengan versi sendiri (bahan ada di komentar di bagian itu).
-- Sisa TODO: link video, screenshot. (Tabel uji mandiri, tabel sebelum/sesudah, kesimpulan, MAE sudah diisi.)
-- Export img/pipeline.drawio -> img/pipeline.png (draw.io: File > Export as > PNG).
+- Sisa TODO: link video demo, screenshot aplikasi asli, tulis ulang bagian "Rancangan Pipeline" dan "Penggunaan AI", lalu hapus komentar ini.
+- Diagram pipeline: img/pipeline.jpeg (sumber img/pipeline.drawio, bisa diedit di draw.io).
 - Hapus komentar ini sebelum submit.
 -->
 
@@ -29,8 +29,8 @@ CATATAN UNTUK DIRI SENDIRI (tidak tampil di GitHub):
 
 Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya menjadi sinyal napas, lalu menghitung **laju napas (napas/menit)** secara real-time.
 
-<!-- TODO: screenshot aplikasi -->
-<p align="center"><img src="img/TODO_screenshot.png" alt="Tampilan aplikasi" width="640"></p>
+<!-- TODO: ganti dengan screenshot aplikasi asli (video + grafik + angka) -->
+<p align="center"><img src="img/sebelum_sesudah.jpeg" alt="Grafik sinyal sebelum dan sesudah preprocessing" width="720"></p>
 
 ### Fitur
 
@@ -46,7 +46,7 @@ Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya me
 | | |
 |---|---|
 | **Metode terbaik** | A · Klasik (MAE 0,0 napas/menit) |
-| **MAE uji mandiri** | A: 0,0 · B: 0,5 napas/menit |
+| **MAE uji mandiri** | A: 0,0 · B: 2,0 napas/menit |
 
 ---
 
@@ -173,7 +173,7 @@ Setiap langkah dipilih untuk melawan satu gangguan tertentu pada sinyal napas. G
 
 ### Diagram
 
-<p align="center"><img src="img/pipeline.png" alt="Diagram pipeline respiratory tracking" width="720"></p>
+<p align="center"><img src="img/pipeline.jpeg" alt="Diagram pipeline respiratory tracking" width="720"></p>
 
 <p align="center"><sub>Sumber diagram: <a href="img/pipeline.drawio">img/pipeline.drawio</a> (bisa dibuka dan diedit di draw.io)</sub></p>
 
@@ -263,11 +263,11 @@ Yang diuji baru dua tempo (12 dan 20 napas/menit), masing-masing satu kali pengu
 
 | Tempo (napas/menit) | Manual | Metode A | Error A | Metode B | Error B |
 |---|---|---|---|---|---|
-| 12 | 12 | 12 | 0 | 12 | 0 |
-| 20 | 20 | 20 | 0 | 19 | 1 |
-| **MAE** | | | **0,0** | | **0,5** |
+| 12 | 12 | 12 | 0 | 14 | 2 |
+| 20 | 20 | 20 | 0 | 22 | 2 |
+| **MAE** | | | **0,0** | | **2,0** |
 
-Kedua metode sama-sama mendekati angka manual. Metode B meleset 1 napas/menit pada tempo 20, kemungkinan karena satu puncak napas terlewat atau puncak palsu ikut terhitung, sehingga interval puncak sedikit lebih panjang.
+Kedua metode sama-sama mendekati angka manual. Metode B terbaca 2 napas/menit lebih tinggi pada kedua tempo, kemungkinan karena ada puncak palsu tambahan di jendela analisis, sehingga interval antar puncak menjadi lebih pendek. Angka pada tabel ini berasal dari sesi uji yang sama dengan tabel sebelum vs sesudah preprocessing di bawah.
 
 ---
 
@@ -279,26 +279,28 @@ Aplikasi menghitung laju napas dari data yang **sama** dua kali: tanpa preproces
 
 Yang terlihat di grafik: sinyal mentah masih mengandung garis dasar yang miring (drift) dan getaran kecil dari tracker, sedangkan sinyal terfilter berbentuk gelombang naik-turun yang rapi dengan satu puncak per tarikan napas.
 
-TODO: screenshot web (Win + Shift + S) yang memperlihatkan grafik sinyal mentah vs terfilter, simpan ke img/.
+Gambar di bawah adalah tangkapan layar aplikasi: grafik **sinyal mentah** (atas) dan **sinyal setelah preprocessing** (bawah) dari rekaman yang sama.
 
-![Sebelum vs sesudah preprocessing](img/TODO_screenshot_sebelum_sesudah.png)
+<p align="center"><img src="img/sebelum_sesudah.jpeg" alt="Sinyal sebelum vs sesudah preprocessing" width="760"></p>
+
+Dari gambar terlihat sinyal mentah masih naik-turun tidak teratur karena drift dan jitter, sedangkan setelah motion gate + detrend + band-pass satu gelombang rapi mewakili satu tarikan napas, sehingga puncak bisa dihitung dengan andal.
 
 Nilai di bawah dibaca dari layar pada rekaman yang sama, jadi kolom "tanpa prepro" dan "dengan prepro" berasal dari data yang identik.
 
 | Tempo (napas/menit) | Manual | A tanpa prepro | A dengan prepro | B tanpa prepro | B dengan prepro |
 |---|---|---|---|---|---|
-| 12 | 12 | 11,9 | 12 | 24 | 12 |
-| 20 | 20 | 21 | 20 | 24 | 20 |
-| **MAE** | | **0,55** | **0,0** | **8,0** | **0,0** |
+| 12 | 12 | 11,9 | 12 | 28 | 14 |
+| 20 | 20 | 21 | 20 | 32 | 22 |
+| **MAE** | | **0,55** | **0,0** | **14,0** | **2,0** |
 
-Pada Metode A, preprocessing hanya memperbaiki sedikit (MAE 0,55 → 0,0), karena posisi bahu dari integrasi optical flow sudah cukup stabil. Pada Metode B, tanpa preprocessing angkanya selalu mentok di 24 napas/menit: drift dan jitter landmark membuat sinyal didominasi gerak lambat dan getaran cepat, sehingga FFT memilih frekuensi yang salah. Setelah motion gate, detrend, dan band-pass, hasilnya kembali tepat.
+Pada Metode A, preprocessing hanya memperbaiki sedikit (MAE 0,55 → 0,0), karena posisi bahu dari integrasi optical flow sudah cukup stabil. Pada Metode B, tanpa preprocessing angkanya jauh terlalu tinggi (28 dan 32 napas/menit): drift dan jitter landmark menambah puncak palsu, sehingga laju yang terbaca hampir dua kali lipat dari manual. Setelah motion gate, detrend, dan band-pass, MAE turun dari 14,0 menjadi 2,0 — masih lebih tinggi 2 napas/menit dari manual, kemungkinan karena sisa puncak palsu ikut terhitung.
 
 ---
 
 ## Kesimpulan
 
-1. **Metode terbaik: Metode A (klasik)** dengan MAE 0,0 napas/menit, sedangkan Metode B 0,5 napas/menit. Selisihnya kecil dan hanya berasal dari satu pengukuran (tempo 20 terbaca 19), jadi secara akurasi keduanya praktis setara pada kondisi uji ini. Metode A sedikit lebih unggul karena integrasi optical flow di ROI bahu menghasilkan sinyal yang lebih halus, sementara Metode B masih menyisakan jitter landmark yang sesekali memunculkan puncak palsu.
-2. **Preprocessing wajib, terutama untuk Metode B.** Dengan motion gate + detrend + band-pass, MAE Metode B turun dari 8,0 menjadi 0,0 napas/menit, dan Metode A dari 0,55 menjadi 0,0. Tanpa preprocessing, Metode B selalu membaca 24 napas/menit pada kedua tempo, artinya angka yang tampil bukan berasal dari napas melainkan dari drift dan noise tracking.
+1. **Metode terbaik: Metode A (klasik)** dengan MAE 0,0 napas/menit, sedangkan Metode B 2,0 napas/menit. Metode A terbaca tepat pada kedua tempo. Metode B konsisten 2 napas/menit lebih tinggi, karena jitter landmark masih menyisakan puncak palsu yang ikut terhitung. Metode A lebih unggul di sini karena integrasi optical flow di ROI bahu menghasilkan sinyal yang lebih halus.
+2. **Preprocessing wajib, terutama untuk Metode B.** Dengan motion gate + detrend + band-pass, MAE Metode B turun dari 14,0 menjadi 2,0 napas/menit, dan Metode A dari 0,55 menjadi 0,0. Tanpa preprocessing, Metode B membaca 28 dan 32 napas/menit pada tempo manual 12 dan 20 — jauh di atas nilai sebenarnya, artinya angka yang tampil bukan berasal dari napas melainkan dari drift dan puncak palsu akibat jitter landmark.
 3. **Metode B lebih tahan terhadap kondisi citra** (cahaya redup, baju polos) karena memakai model pose, tetapi lebih bergantung pada filtering. Metode A lebih ringan dan akurat di kondisi normal, namun bisa gagal saat kontras rendah atau gerakan besar. Uji ini baru mencakup dua tempo dan satu kali pengukuran per kondisi, sehingga angka MAE di atas adalah indikasi awal, bukan hasil statistik yang kuat.
 
 
