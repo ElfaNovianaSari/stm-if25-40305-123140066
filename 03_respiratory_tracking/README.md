@@ -20,7 +20,7 @@ Aplikasi webcam yang melacak gerak naik-turun bahu saat bernapas, mengubahnya me
 
 ## Fitur
 
-- **Dua metode tracking:** Metode A (klasik, tanpa deep learning) dan Metode B (pose, MediaPipe).
+- **Dua metode tracking:** Metode A (klasik) dan Metode B (pose, MediaPipe).
 - **Pipeline sinyal yang sama** untuk kedua metode, sehingga perbandingannya adil.
 - **Quality gate:** angka ditahan dan diberi status saat ada gerakan, bahu tidak terlihat, atau sinyal tidak stabil.
 - **Grafik real-time** sinyal mentah dan sinyal terfilter beserta puncak napas yang terdeteksi.
@@ -221,7 +221,7 @@ Semua parameter ada di [`backend/config.py`](backend/config.py) (Python) dan [`s
 | Median tampilan | 5 estimasi | Angka stabil tanpa terlalu lambat |
 | ROI bahu (A) | Pusat 1,0 × tinggi wajah ke bawah dan 1,0 × lebar wajah ke samping; ukuran 1,2 × 0,6 wajah | Relatif terhadap wajah, sehingga tetap pas di garis bahu pada jarak kamera berbeda; kotak pendek agar berisi tepi bahu, bukan dada atau background |
 | CLAHE (A) | clipLimit 2,0, tile 8×8 | Meratakan kontras agar titik fitur tetap terdeteksi saat cahaya berubah |
-| Tracker (A) | Lucas-Kanade | Ringan (±3 ms/frame); Farneback ±26 ms/frame dengan hasil serupa |
+| Tracker (A) | Lucas-Kanade | Ringan (±3 ms/frame) Farneback ±26 ms/frame dengan hasil serupa |
 | Agregasi (A) | Trimmed mean 10% | Background diam tidak membuat sinyal hilang (median bisa menjadi 0) |
 | Model pose (B) | `pose_landmarker_full` | Jitter landmark lebih kecil dari `lite` (0,99 vs 1,38 px) dan masih real-time (±32 ms/frame) |
 | Visibility minimum (B) | 0,5 | Di bawah nilai ini landmark dianggap tidak terlihat |
